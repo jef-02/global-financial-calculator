@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Financial Calculator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; color: var(--accent); }
+    p.subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      text-align: center;
+    }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    label { display: block; margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+    }
+    button.calc-btn {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--bg);
+      border-radius: 10px;
+      border-left: 4px solid var(--accent);
+      display: none;
+    }
+    .result div { margin: 6px 0; font-size: 1rem; }
+    .footer { margin-top: 20px; text-align: center; font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Global Financial Calculator</h1>
+    <p class="subtitle">Simple Interest, Compound Interest & Present Value in any currency.</p>
+
+    <div class="tabs">
+      <div class="tab active" onclick="setMode('simple', this)">Simple Interest</div>
+      <div class="tab" onclick="setMode('compound', this)">Compound Interest</div>
+      <div class="tab" onclick="setMode('pv', this)">Present Value</div>
+    </div>
+
+    <label for="currency">Currency</label>
+    <select id="currency">
+      <option value="USD">USD ($) - US Dollar</option>
+      <option value="EUR">EUR (€) - Euro</option>
+      <option value="GBP">GBP (£) - British Pound</option>
+      <option value="CAD">CAD ($) - Canadian Dollar</option>
+      <option value="HTG">HTG (G) - Haitian Gourde</option>
+      <option value="BRL">BRL (R$) - Brazilian Real</option>
+      <option value="MXN">MXN ($) - Mexican Peso</option>
+      <option value="XOF">XOF (CFA) - West African CFA</option>
+      <option value="JPY">JPY (¥) - Japanese Yen</option>
+      <option value="CHF">CHF - Swiss Franc</option>
+    </select>
+
+    <label for="amount" id="amountLabel">Principal Amount</label>
+    <input type="number" id="amount" placeholder="e.g. 1000" min="0" step="any" />
+
+    <label for="rate">Annual Interest Rate (%)</label>
+    <input type="number" id="rate" placeholder="e.g. 8" min="0" step="any" />
+
+    <label for="time">Time (Years)</label>
+    <input type="number" id="time" placeholder="e.g. 3" min="0" step="any" />
+
+    <div id="freqWrap" style="display:none;">
+      <label for="freq">Compounding Frequency</label>
+      <select id="freq">
+        <option value="1">Annually (1/year)</option>
+        <option value="2">Semi-annually (2/year)</option>
+        <option value="4">Quarterly (4/year)</option>
+        <option value="12" selected>Monthly (12/year)</option>
+        <option value="365">Daily (365/year)</option>
+      </select>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">Calculate</button>
+
+    <div class="result" id="resultBox"></div>
+
+    <div class="footer">Built by Jefferson Fleuriné · Open Source</div>
+  </div>
+
+  <script>
+    let mode = 'simple';
+
+    function setMode(newMode, el) {
+      mode = newMode;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('freqWrap').style.display = mode === 'compound' ? 'block' : 'none';
+      document.getElementById('amountLabel').textContent = mode === 'pv' ? 'Future Value Target' : 'Principal Amount';
+      document.getElementById('resultBox').style.display = 'none';
+    }
+
+    function fmt(val, cur) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(val);
+    }
+
+    function calculate() {
+      const P = parseFloat(document.getElementById('amount').value);
+      const r = parseFloat(document.getElementById('rate').value) / 100;
+      const t = parseFloat(document.getElementById('time').value);
+      const cur = document.getElementById('currency').value;
+      const box = document.getElementById('resultBox');
+
+      if (isNaN(P) || isNaN(r) || isNaN(t) || P < 0 || r < 0 || t < 0) {
+        box.style.display = 'block';
+        box.innerHTML = '<div>Please enter valid positive numbers.</div>';
+        return;
+      }
+
+      if (mode === 'simple') {
+        const interest = P * r * t;
+        const total = P + interest;
+        box.innerHTML = `<div><strong>Interest Earned:</strong> ${fmt(interest, cur)}</div>
+                         <div><strong>Total Amount:</strong> ${fmt(total, cur)}</div>`;
+      } else if (mode === 'compound') {
+        const n = parseInt(document.getElementById('freq').value, 10);
+        const total = P * Math.pow(1 + r / n, n * t);
+        const interest = total - P;
+        box.innerHTML = `<div><strong>Interest Earned:</strong> ${fmt(interest, cur)}</div>
+                         <div><strong>Final Balance:</strong> ${fmt(total, cur)}</div>`;
+      } else {
+        const pv = P / Math.pow(1 + r, t);
+        const discount = P - pv;
+        box.innerHTML = `<div><strong>Present Value:</strong> ${fmt(pv, cur)}</div>
+                         <div><strong>Discount Amount:</strong> ${fmt(discount, cur)}</div>`;
+      }
+      box.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
